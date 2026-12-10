@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Pop Timer</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #251b39;
+    --muted: #60566e;
+    --purple: #6543c7;
+    --line: #eae3f1;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: #faf7f3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    padding: clamp(16px, 4vw, 52px);
+    background:
+      radial-gradient(ellipse at 9% 10%, #ede2ff 0%, transparent 45%),
+      radial-gradient(ellipse at 95% 92%, #daf4e7 0%, transparent 42%),
+      #faf7f3;
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .app {
+    width: min(100%, 960px);
+    padding: clamp(13px, 3vw, 30px);
+    background: #fffdfb;
+    border: 1px solid #fff;
+    border-radius: 32px;
+    box-shadow: 0 24px 68px #49336117, 0 2px 10px #4933610a;
+  }
+  .header { display: flex; align-items: center; gap: 13px; padding: 4px 4px 21px; }
+  .brand-icon {
+    display: grid;
+    place-items: center;
+    width: 43px;
+    height: 43px;
+    border-radius: 14px;
+    background: #eae0ff;
+    color: #5834b3;
+    font-size: 27px;
+    line-height: 1;
+  }
+  h1 { font-size: 24px; line-height: 1.1; margin: 0; letter-spacing: -.055em; font-weight: 850; }
+  .layout { display: grid; grid-template-columns: 1.16fr 1fr; gap: 20px; }
+  .display {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 484px;
+    display: grid;
+    place-items: center;
+    padding: 45px 28px;
+    border-radius: 24px;
+    background-color: #ede4ff;
+    background-image: radial-gradient(#ad94d451 1px, transparent 1px), linear-gradient(145deg, #f2ebff, #e7dbff);
+    background-size: 17px 17px, 100% 100%;
+  }
+  .decoration { position: absolute; user-select: none; pointer-events: none; line-height: 1; }
+  .star-pink { top: 11%; left: 10%; color: #d879ad; font-size: 37px; transform: rotate(-12deg); }
+  .star-green { right: 8%; bottom: 11%; color: #438b78; font-size: 37px; transform: rotate(13deg); }
+  .star-yellow { right: 10%; top: 16%; color: #936514; font-size: 20px; }
+  .dot { left: 12%; bottom: 16%; width: 13px; height: 13px; border: 3px solid #9473dd; border-radius: 50%; }
+  .dial {
+    --progress: 1turn;
+    width: min(100%, 325px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    padding: 13px;
+    display: grid;
+    background: conic-gradient(#ab8af0, #7953da var(--progress), #ddd0f5 var(--progress));
+    box-shadow: 0 13px 35px #4f298b20;
+    z-index: 1;
+  }
+  .face {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 13px;
+    min-width: 0;
+    padding: 8px;
+    border-radius: 50%;
+    background: #fffdfd;
+    box-shadow: inset 0 0 0 5px #f7f1ff;
+  }
+  .face-label { color: var(--muted); font-weight: 750; font-size: 11px; letter-spacing: .17em; text-transform: uppercase; }
+  .time { font-size: clamp(39px, 7vw, 77px); font-weight: 820; font-variant-numeric: tabular-nums; letter-spacing: -.07em; line-height: .96; }
+  .time.long { font-size: clamp(31px, 5.6vw, 62px); }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: #f1eaff;
+    color: #58369d;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .display[data-state="running"] .status { background: #e2f6e9; color: #27624b; }
+  .display[data-state="paused"] .status { background: #fff1ce; color: #775518; }
+  .display[data-state="done"] .status { background: #ffe3f0; color: #8e3565; }
+  .celebration {
+    position: absolute;
+    z-index: 2;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 28px);
+    padding: 9px 15px;
+    border-radius: 14px;
+    background: #fff8ce;
+    box-shadow: 0 4px 14px #58369d24;
+    color: #543e13;
+    font-size: 13px;
+    font-weight: 750;
+    text-align: center;
+  }
+  .confetti { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+  .confetti i {
+    position: absolute;
+    left: 50%;
+    top: 48%;
+    width: 9px;
+    height: 13px;
+    border-radius: 3px;
+    background: var(--color);
+    animation: burst var(--duration) cubic-bezier(.12,.63,.3,1) both;
+  }
+  @keyframes burst {
+    0% { opacity: 0; transform: translate(0, 0) rotate(0); }
+    12% { opacity: 1; }
+    46% { transform: translate(var(--x), var(--peak)) rotate(var(--twist)); }
+    77% { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--end), var(--fall)) rotate(calc(var(--twist) * 2)); }
+  }
+  .controls {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 22px;
+    padding: clamp(16px, 3vw, 28px);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: #fff;
+  }
+  h2 { margin: 0 0 12px; font-size: 17px; letter-spacing: -.025em; }
+  .presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .preset {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    min-height: 64px;
+    padding: 9px 3px;
+    border: 2px solid transparent;
+    border-radius: 13px;
+    background: var(--tint);
+    color: var(--ink);
+  }
+  .preset strong { font-size: 21px; line-height: 1.1; letter-spacing: -.04em; }
+  .preset span { font-size: 11px; color: var(--muted); font-weight: 650; }
+  .preset[aria-pressed="true"] { border-color: var(--purple); }
+  .preset:hover { border-color: #9e81e3; }
+  .custom { border-top: 1px solid var(--line); padding-top: 20px; }
+  .custom-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 8px; }
+  .field { display: grid; min-width: 0; gap: 5px; font-size: 12px; font-weight: 650; color: var(--muted); }
+  .field input {
+    width: 100%;
+    min-width: 0;
+    padding: 0 9px;
+    height: 43px;
+    border: 1px solid #dcd3e8;
+    border-radius: 11px;
+    background: #fcfaff;
+    color: var(--ink);
+  }
+  .set, .actions button {
+    min-height: 43px;
+    padding: 7px 10px;
+    border: 1px solid #e1d8ed;
+    border-radius: 11px;
+    background: #f7f2ff;
+    color: #473568;
+    font-size: 13px;
+    font-weight: 750;
+  }
+  .set { padding-inline: 13px; }
+  .error { margin: 9px 0 0; color: #a12349; font-size: 12px; }
+  .actions { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; border-top: 1px solid var(--line); padding-top: 20px; }
+  .actions button { min-height: 48px; display: flex; justify-content: center; align-items: center; gap: 6px; }
+  .actions .start { color: #fff; background: var(--purple); border-color: var(--purple); }
+  .set:hover, .actions button:hover:not(:disabled) { background: #eee4ff; }
+  .actions .start:hover:not(:disabled) { background: #5334ad; }
+  .actions button:disabled { cursor: default; color: #6b607a; background: #f6f3f8; border-color: #eee7f1; }
+  .icon { display: inline-block; flex: none; }
+  .play-icon {
+    width: 0;
+    height: 0;
+    border-block: 5px solid transparent;
+    border-left: 8px solid currentColor;
+  }
+  .pause-icon { width: 8px; height: 10px; border-inline: 2px solid currentColor; }
+  .reset-icon { font-size: 16px; line-height: 1; }
+  @media (max-width: 720px) {
+    .app { max-width: 490px; }
+    .layout { grid-template-columns: 1fr; gap: 13px; }
+    .header { padding-bottom: 15px; }
+    .display { min-height: auto; padding: 27px 32px; }
+    .display[data-state="done"] { padding-bottom: 53px; }
+    .dial { width: min(100%, 260px); padding: 10px; }
+    .time { font-size: clamp(42px, 11vw, 63px); }
+    .time.long { font-size: clamp(32px, 8.5vw, 50px); }
+    .controls { gap: 17px; }
+    .custom, .actions { padding-top: 15px; }
+  }
+  @media (max-width: 350px) {
+    body { padding: 10px; }
+    .display { padding-inline: 25px; }
+    .actions button { padding-inline: 6px; gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="header">
+    <span class="brand-icon" aria-hidden="true">✦</span>
+    <h1>Pop Timer</h1>
+  </header>
+  <div class="layout">
+    <section class="display" aria-label="Countdown" data-state="ready">
+      <span class="decoration star-pink" aria-hidden="true">✦</span>
+      <span class="decoration star-yellow" aria-hidden="true">✧</span>
+      <span class="decoration star-green" aria-hidden="true">✦</span>
+      <span class="decoration dot" aria-hidden="true"></span>
+      <div class="dial">
+        <div class="face">
+          <span class="face-label" id="time-label">Time left</span>
+          <div class="time" id="time" role="timer" aria-labelledby="time-label">25:00</div>
+          <span class="status" id="status" role="status">Ready</span>
+        </div>
+      </div>
+      <div class="celebration" id="celebration" hidden>🎉 Nice work! You did it!</div>
+      <div class="confetti" id="confetti" aria-hidden="true"></div>
+    </section>
+    <section class="controls" aria-label="Timer settings and controls">
+      <div>
+        <h2 id="preset-heading">Pick a preset</h2>
+        <div class="presets" role="group" aria-labelledby="preset-heading">
+          <button class="preset" type="button" data-minutes="1" aria-pressed="false" aria-label="1 minute" style="--tint: #ffeadf"><strong>1</strong><span>min</span></button>
+          <button class="preset" type="button" data-minutes="5" aria-pressed="false" aria-label="5 minutes" style="--tint: #fff2ca"><strong>5</strong><span>min</span></button>
+          <button class="preset" type="button" data-minutes="15" aria-pressed="false" aria-label="15 minutes" style="--tint: #ddf4e9"><strong>15</strong><span>min</span></button>
+          <button class="preset" type="button" data-minutes="25" aria-pressed="true" aria-label="25 minutes" style="--tint: #efe5ff"><strong>25</strong><span>min</span></button>
+        </div>
+      </div>
+      <form class="custom" id="custom" novalidate aria-labelledby="custom-heading">
+        <h2 id="custom-heading">Custom duration</h2>
+        <div class="custom-row">
+          <label class="field">Minutes<input id="minutes" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="0" aria-describedby="custom-error"></label>
+          <label class="field">Seconds<input id="seconds" type="number" inputmode="numeric" min="0" max="59" step="1" placeholder="0" aria-describedby="custom-error"></label>
+          <button class="set" type="submit">Set timer</button>
+        </div>
+        <p class="error" id="custom-error" role="alert" hidden></p>
+      </form>
+      <div class="actions" role="group" aria-label="Countdown controls">
+        <button class="start" id="start" type="button"><span class="icon play-icon" aria-hidden="true"></span><span id="start-label">Start</span></button>
+        <button id="pause" type="button" disabled><span class="icon pause-icon" aria-hidden="true"></span>Pause</button>
+        <button id="reset" type="button"><span class="icon reset-icon" aria-hidden="true">↺</span>Reset</button>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+  const time = document.querySelector('#time');
+  const display = document.querySelector('.display');
+  const dial = document.querySelector('.dial');
+  const status = document.querySelector('#status');
+  const celebration = document.querySelector('#celebration');
+  const confetti = document.querySelector('#confetti');
+  const start = document.querySelector('#start');
+  const startLabel = document.querySelector('#start-label');
+  const pause = document.querySelector('#pause');
+  const reset = document.querySelector('#reset');
+  const presets = document.querySelectorAll('.preset');
+  const custom = document.querySelector('#custom');
+  const minutes = document.querySelector('#minutes');
+  const seconds = document.querySelector('#seconds');
+  const error = document.querySelector('#custom-error');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const stateLabels = { ready: 'Ready', running: 'Counting down', paused: 'Paused', done: 'Time’s up!' };
+
+  let duration = 25 * 60 * 1000;
+  let remaining = duration;
+  let deadline = 0;
+  let ticker;
+  let state = 'ready';
+
+  function renderTime() {
+    const totalSeconds = Math.ceil(remaining / 1000);
+    const text = `${String(Math.floor(totalSeconds / 60)).padStart(2, '0')}:${String(totalSeconds % 60).padStart(2, '0')}`;
+    if (time.textContent !== text) {
+      time.textContent = text;
+      time.classList.toggle('long', text.length > 5);
+    }
+    dial.style.setProperty('--progress', `${remaining / duration}turn`);
+  }
+
+  function setState(next) {
+    state = next;
+    display.dataset.state = state;
+    status.textContent = stateLabels[state];
+    start.disabled = state === 'running';
+    pause.disabled = state !== 'running';
+    startLabel.textContent = state === 'paused' ? 'Resume' : 'Start';
+    celebration.hidden = state !== 'done';
+    if (state !== 'done') confetti.replaceChildren();
+  }
+
+  function burst() {
+    if (reducedMotion.matches) return;
+    const colors = ['#ad80f1', '#ed8ebd', '#71c7a6', '#ffc95f', '#80bdf7', '#ff9a77'];
+    for (let i = 0; i < 42; i += 1) {
+      const piece = document.createElement('i');
+      const distance = (Math.random() - 0.5) * confetti.clientWidth;
+      piece.style.setProperty('--color', colors[i % colors.length]);
+      piece.style.setProperty('--x', `${distance * 0.78}px`);
+      piece.style.setProperty('--end', `${distance}px`);
+      piece.style.setProperty('--peak', `${-35 - Math.random() * 165}px`);
+      piece.style.setProperty('--fall', `${confetti.clientHeight / 2 + 20}px`);
+      piece.style.setProperty('--twist', `${(Math.random() - 0.5) * 720}deg`);
+      piece.style.setProperty('--duration', `${1100 + Math.random() * 900}ms`);
+      piece.addEventListener('animationend', () => piece.remove(), { once: true });
+      confetti.append(piece);
+    }
+  }
+
+  function tick() {
+    remaining = Math.max(0, deadline - performance.now());
+    renderTime();
+    if (remaining === 0) {
+      clearInterval(ticker);
+      setState('done');
+      burst();
+    }
+  }
+
+  function resetTimer() {
+    clearInterval(ticker);
+    remaining = duration;
+    setState('ready');
+    renderTime();
+  }
+
+  function selectDuration(milliseconds, selection) {
+    duration = milliseconds;
+    for (const preset of presets) preset.setAttribute('aria-pressed', String(preset === selection));
+    resetTimer();
+  }
+
+  function clearError() {
+    error.hidden = true;
+    minutes.removeAttribute('aria-invalid');
+    seconds.removeAttribute('aria-invalid');
+  }
+
+  start.addEventListener('click', () => {
+    if (state === 'running') return;
+    if (state === 'done') remaining = duration;
+    deadline = performance.now() + remaining;
+    setState('running');
+    renderTime();
+    ticker = setInterval(tick, 40);
+    pause.focus();
+  });
+
+  pause.addEventListener('click', () => {
+    if (state !== 'running') return;
+    tick();
+    if (state === 'running') {
+      clearInterval(ticker);
+      setState('paused');
+    }
+    start.focus();
+  });
+
+  reset.addEventListener('click', resetTimer);
+  for (const preset of presets) {
+    preset.addEventListener('click', () => {
+      clearError();
+      selectDuration(Number(preset.dataset.minutes) * 60000, preset);
+    });
+  }
+
+  custom.addEventListener('input', clearError);
+  custom.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const totalSeconds = Number(minutes.value) * 60 + Number(seconds.value);
+    const invalid = [minutes, seconds].find((field) => !field.validity.valid);
+    if (invalid || totalSeconds === 0) {
+      error.textContent = invalid ? 'Use whole minutes (0–999) and seconds (0–59).' : 'Enter a duration of at least one second.';
+      error.hidden = false;
+      const field = invalid || minutes;
+      field.setAttribute('aria-invalid', 'true');
+      field.focus();
+      return;
+    }
+    clearError();
+    selectDuration(totalSeconds * 1000, null);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state === 'running') tick();
+  });
+</script>
+</body>
+</html>
